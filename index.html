@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CineKH VIP - មើលរឿងអនឡាញ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Kantumruy Pro', sans-serif; background-color: #0b0f19; color: #f1f5f9; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Navbar -->
+  <header class="bg-slate-900/90 border-b border-slate-800 sticky top-0 z-40 backdrop-blur">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <span class="text-2xl">🎬</span>
+        <h1 class="text-xl font-bold text-amber-400">CineKH VIP</h1>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <input id="memberIdInput" type="text" placeholder="បញ្ចូល Telegram ID..."
+          class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-amber-400 w-44" />
+        <button onclick="loginUser()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold px-3 py-1.5 rounded-lg text-sm">
+          ចូលគណនី
+        </button>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div class="bg-slate-800 px-3 py-1.5 rounded-lg text-sm border border-slate-700">
+          💳 សមតុល្យ: <span id="userBalance" class="font-bold text-emerald-400">$0.00</span>
+        </div>
+        <button onclick="openDepositModal()" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold px-3.5 py-1.5 rounded-lg text-sm">
+          + ដាក់លុយ KHQR
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Movie Grid -->
+  <main class="max-w-6xl mx-auto px-4 py-8 flex-1 w-full">
+    <div class="flex items-center justify-between mb-6">
+      <h2 class="text-xl font-bold">🔥 រឿងថ្មីៗប្រចាំថ្ងៃ</h2>
+      <span class="text-xs text-slate-400">ទទួលបាន Member ID ដោយវាយ /start ក្នុង Telegram Bot</span>
+    </div>
+
+    <div id="moviesGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-5">
+      <!-- Movies injected here -->
+    </div>
+  </main>
+
+  <!-- Video Player Modal -->
+  <div id="playerModal" class="fixed inset-0 bg-black/90 hidden items-center justify-center z-50 p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+        <h3 id="playerTitle" class="font-bold text-amber-400">កំពុងចាក់រឿង</h3>
+        <button onclick="closePlayer()" class="text-slate-400 hover:text-white text-xl">✕</button>
+      </div>
+      <div class="bg-black aspect-video flex items-center justify-center">
+        <video id="videoPlayer" controls controlsList="nodownload" class="w-full h-full"></video>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bakong KHQR Deposit Modal -->
+  <div id="depositModal" class="fixed inset-0 bg-black/80 hidden items-center justify-center z-50 p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-6 text-center">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="text-lg font-bold text-emerald-400">💳 ដាក់ប្រាក់តាម Bakong KHQR</h3>
+        <button onclick="closeDepositModal()" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+
+      <div id="depositStep1">
+        <p class="text-sm text-slate-300 mb-3">ជ្រើសរើសចំនួនទឹកប្រាក់ (USD)៖</p>
+        <div class="grid grid-cols-3 gap-2 mb-3">
+          <button onclick="setDepAmt(0.5)" class="bg-slate-800 hover:bg-slate-700 py-2 rounded-lg font-semibold">$0.50</button>
+          <button onclick="setDepAmt(1)" class="bg-slate-800 hover:bg-slate-700 py-2 rounded-lg font-semibold">$1.00</button>
+          <button onclick="setDepAmt(2)" class="bg-slate-800 hover:bg-slate-700 py-2 rounded-lg font-semibold">$2.00</button>
+          <button onclick="setDepAmt(5)" class="bg-slate-800 hover:bg-slate-700 py-2 rounded-lg font-semibold">$5.00</button>
+          <button onclick="setDepAmt(10)" class="bg-slate-800 hover:bg-slate-700 py-2 rounded-lg font-semibold">$10.00</button>
+          <button onclick="setDepAmt(20)" class="bg-slate-800 hover:bg-slate-700 py-2 rounded-lg font-semibold">$20.00</button>
+        </div>
+        <input id="depAmountInput" type="number" step="0.1" min="0.5" value="1.00"
+          class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-center font-bold mb-4" />
+        <button onclick="generateKHQR()" class="w-full bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold py-2.5 rounded-xl">
+          បង្កើត QR ទូទាត់
+        </button>
+      </div>
+
+      <div id="depositStep2" class="hidden">
+        <p class="text-sm text-amber-400 font-semibold mb-2">ស្កេន KHQR ខាងក្រោម (ពិនិត្យស្វ័យប្រវត្តិ)</p>
+        <div id="qrcodeBox" class="bg-white p-3 rounded-xl inline-block mx-auto mb-3"></div>
+        <p id="depStatusText" class="text-xs text-slate-300 animate-pulse">⏳ កំពុងរង់ចាំការទូទាត់...</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentUid = localStorage.getItem("cine_uid") || "";
+    let pollTimer = null;
+
+    if (currentUid) {
+      document.getElementById("memberIdInput").value = currentUid;
+    }
+
+    function loginUser() {
+      const val = document.getElementById("memberIdInput").value.trim();
+      if (!val) return alert("សូមបញ្ចូល Telegram ID របស់អ្នកជាមុនសិន!");
+      currentUid = val;
+      localStorage.setItem("cine_uid", currentUid);
+      loadMovies();
+    }
+
+    async function loadMovies() {
+      const res = await fetch(`/api/movies?uid=${encodeURIComponent(currentUid)}`);
+      const data = await res.json();
+      if (!data.ok) return;
+
+      document.getElementById("userBalance").innerText = `$${Number(data.balance).toFixed(2)}`;
+      const grid = document.getElementById("moviesGrid");
+      grid.innerHTML = "";
+
+      if (data.movies.length === 0) {
+        grid.innerHTML = `<p class="col-span-full text-center text-slate-400 py-10">មិនទាន់មានរឿងបង្ហោះនៅឡើយទេ។</p>`;
+        return;
+      }
+
+      data.movies.forEach(m => {
+        const badge = m.unlocked
+          ? `<span class="bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-xs px-2 py-0.5 rounded">✅ អាចមើលបាន</span>`
+          : `<span class="bg-rose-500/20 text-rose-400 border border-rose-500/40 text-xs px-2 py-0.5 rounded">🔒 $${m.price.toFixed(2)}</span>`;
+
+        const btn = m.unlocked
+          ? `<button onclick="watchMovie('${m.id}', '${m.title.replace(/'/g, "\\'")}')" class="w-full mt-3 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold py-2 rounded-xl text-sm">▶ ចាក់មើលឥឡូវ</button>`
+          : `<button onclick="buyMovie('${m.id}', ${m.price})" class="w-full mt-3 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2 rounded-xl text-sm">🔓 ទិញមើល ($${m.price.toFixed(2)})</button>`;
+
+        grid.innerHTML += `
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden flex flex-col justify-between shadow-lg">
+            <div>
+              <div class="relative aspect-[2/3] bg-slate-800">
+                <img src="${m.poster_url}" alt="${m.title}" class="w-full h-full object-cover" />
+                <div class="absolute top-2 right-2">${badge}</div>
+              </div>
+              <div class="p-3">
+                <h3 class="font-bold text-base line-clamp-1">${m.title}</h3>
+                <p class="text-xs text-slate-400 mt-1 line-clamp-2">${m.desc || "រឿងពិសេសកម្រិត HD"}</p>
+              </div>
+            </div>
+            <div class="px-3 pb-3">${btn}</div>
+          </div>
+        `;
+      });
+    }
+
+    async function buyMovie(movieId, price) {
+      if (!currentUid) {
+        alert("សូមបញ្ចូល Member ID (Telegram ID) នៅផ្នែកខាងលើជាមុនសិន!");
+        return;
+      }
+      if (!confirm(`តើអ្នកចង់ចំណាយ $${price.toFixed(2)} ដើម្បីដោះសោរមើលរឿងនេះមែនទេ?`)) return;
+
+      const res = await fetch("/api/buy_movie", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uid: currentUid, movie_id: movieId })
+      });
+      const data = await res.json();
+
+      if (!data.ok) {
+        alert(data.error);
+        if (data.need_deposit) openDepositModal();
+        return;
+      }
+      alert("🎉 ទិញរឿងជោគជ័យ! អ្នកអាចចាក់មើលបានហើយ។");
+      loadMovies();
+    }
+
+    function watchMovie(movieId, title) {
+      document.getElementById("playerTitle").innerText = title;
+      const video = document.getElementById("videoPlayer");
+      video.src = `/media/video/${movieId}?uid=${encodeURIComponent(currentUid)}`;
+      document.getElementById("playerModal").classList.remove("hidden");
+      document.getElementById("playerModal").classList.add("flex");
+      video.play();
+    }
+
+    function closePlayer() {
+      const video = document.getElementById("videoPlayer");
+      video.pause();
+      video.src = "";
+      document.getElementById("playerModal").classList.add("hidden");
+      document.getElementById("playerModal").classList.remove("flex");
+    }
+
+    function openDepositModal() {
+      if (!currentUid) return alert("សូមបញ្ចូល Member ID ជាមុនសិន!");
+      document.getElementById("depositStep1").classList.remove("hidden");
+      document.getElementById("depositStep2").classList.add("hidden");
+      document.getElementById("depositModal").classList.remove("hidden");
+      document.getElementById("depositModal").classList.add("flex");
+    }
+
+    function closeDepositModal() {
+      if (pollTimer) clearInterval(pollTimer);
+      document.getElementById("depositModal").classList.add("hidden");
+      document.getElementById("depositModal").classList.remove("flex");
+    }
+
+    function setDepAmt(val) {
+      document.getElementById("depAmountInput").value = val.toFixed(2);
+    }
+
+    async function generateKHQR() {
+      const amount = parseFloat(document.getElementById("depAmountInput").value);
+      const res = await fetch("/api/create_khqr", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uid: currentUid, amount })
+      });
+      const data = await res.json();
+      if (!data.ok) return alert(data.error);
+
+      document.getElementById("depositStep1").classList.add("hidden");
+      document.getElementById("depositStep2").classList.remove("hidden");
+
+      const qrBox = document.getElementById("qrcodeBox");
+      qrBox.innerHTML = "";
+      new QRCode(qrBox, { text: data.qr_str, width: 200, height: 200 });
+
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(async () => {
+        const chk = await fetch(`/api/check_khqr/${data.dep_id}`);
+        const chkData = await chk.json();
+        if (chkData.ok && chkData.status === "PAID") {
+          clearInterval(pollTimer);
+          alert(`✅ ដាក់ទឹកប្រាក់ជោគជ័យ! សមតុល្យថ្មី: $${Number(chkData.balance).toFixed(2)}`);
+          closeDepositModal();
+          loadMovies();
+        }
+      }, 3000);
+    }
+
+    loadMovies();
+  </script>
+</body>
+</html>
