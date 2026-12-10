@@ -4,6 +4,7 @@
 Movie Streaming Website + Telegram Bot + Bakong KHQR Auto Pay
 - Admin adds Movie Poster, Video (or URL), and Price via Bot
 - Instant Admin Notification & Approval Buttons on KHQR Request
+- Health Endpoint (/health) for UptimeRobot Monitoring
 - Zero Data Loss via Telegram Private Channel + GitHub Gist Sync
 ================================================================
 """
@@ -727,6 +728,10 @@ CORS(flask_app)
 def serve_index():
     return send_from_directory(".", "index.html")
 
+@flask_app.route("/health")
+def health():
+    return jsonify({"status": "running", "bot": "CineKH-VIP"}), 200
+
 @flask_app.route("/media/poster/<movie_id>")
 def serve_poster(movie_id):
     with DATA_LOCK:
@@ -879,7 +884,6 @@ def api_create_khqr():
         }
         _save(STORE_DEP_FILE, store_deps)
 
-    # ផ្ញើសារជូនដំណឹង និងប៊ូតុងអនុម័ត/បដិសេធ ទៅកាន់ Admin ភ្លាមៗ
     try:
         admin_txt = (
             f"🌐 <b>សំណើដាក់ប្រាក់ពី Website (KHQR)!</b>\n"
