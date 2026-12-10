@@ -3,11 +3,12 @@
 ================================================================
 Movie Streaming Website + Telegram Bot + Bakong KHQR Auto Pay
 - Admin adds Movie Poster, Video (or URL), and Price via Bot
+- Instant Admin Notification & Approval Buttons on KHQR Request
 - Zero Data Loss via Telegram Private Channel + GitHub Gist Sync
 ================================================================
 """
 
-import json, logging, time, threading, hashlib, io, os, sys, subprocess, random, base64
+import json, logging, time, threading, hashlib, io, os, sys, subprocess, random
 import requests as http_req
 import telebot
 from telebot.types import (
@@ -48,11 +49,11 @@ BOT_TOKEN          = "8950984364:AAFg2Ht1kXkt2D1XuhcBLP6O41UQeOF_aNw"
 ADMIN_ID           = 8807182741
 
 # 1. បង្កើត Private Channel មួយ រួច Add Bot ជា Admin ហើយយក ID (ឧ. -1001234567890) មកដាក់ទីនេះ
-STORAGE_CHANNEL_ID = -1000000000000  
+STORAGE_CHANNEL_ID = -1000000000000
 
 # 2. (ជម្រើសការពារបាត់ទិន្នន័យលើ Render) បង្កើត GitHub Personal Access Token (gist scope) & Gist ID
-GITHUB_GIST_TOKEN  = ""  # ដាក់ ghp_xxxx... បើចង់ Sync ទិន្នន័យទៅ Cloud ការពារពេល Restart
-GITHUB_GIST_ID     = ""  # ដាក់ ID របស់ Gist
+GITHUB_GIST_TOKEN  = ""
+GITHUB_GIST_ID     = ""
 
 # Bakong KHQR Config
 BAKONG_TOKEN       = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJkYXRhIjp7ImlkIjoiMjI2YTQ5YmJkNWY5NDRhMyJ9LCJpYXQiOjE3OTQxOTIzOTgsImV4cCI6MTgwMTk2ODM5OH0.PggPYpRIIZJA7GzXWWpWnCXcI7VX9-3T3wuy2Pn1e1Y"
@@ -139,8 +140,8 @@ def _save(path, data):
 wallets      = _load(WALLETS_FILE, {})
 users_db     = _load(USERS_FILE, {})
 store_deps   = _load(STORE_DEP_FILE, {})
-movies_db    = _load(MOVIES_FILE, {})     # {movie_id: {id, title, desc, price, poster_file_id, video_file_id, video_url, created_at}}
-purchases_db = _load(PURCHASES_FILE, {})  # {uid: [movie_id_1, movie_id_2, ...]}
+movies_db    = _load(MOVIES_FILE, {})
+purchases_db = _load(PURCHASES_FILE, {})
 waiting      = {}
 
 bot = telebot.TeleBot(BOT_TOKEN, parse_mode=None)
@@ -214,7 +215,7 @@ def _admin_deposit_kb(dep_id):
     ]])
 
 # ===============================================================
-#  BAKONG KHQR LOGIC (រក្សាទុកដូចដើម 100%)
+#  BAKONG KHQR LOGIC
 # ===============================================================
 def _generate_khqr(uid, amount, note=""):
     try:
@@ -366,7 +367,7 @@ def _send_deposit_qr(uid, amount):
     try:
         bot.send_message(
             ADMIN_ID,
-            f"📥 <b>សំណើដាក់ប្រាក់ថ្មី</b>\n🆔 User: <code>{uid_str}</code>\n💰 ចំនួន: <b>${amount:.2f}</b>",
+            f"📥 <b>សំណើដាក់ប្រាក់ថ្មី (Bot)</b>\n━━━━━━━━━━━━━━━━━━\n🆔 User: <code>{uid_str}</code>\n💰 ចំនួន: <b>${amount:.2f}</b>",
             parse_mode="HTML",
             reply_markup=_admin_deposit_kb(dep_id)
         )
@@ -463,10 +464,17 @@ def cb_manual_dep(call):
     if action == "approve":
         _, new_b = _confirm_deposit_if_pending(dep_id, source="Admin Manual")
         bot.answer_callback_query(call.id, "✅ បានបញ្ជាក់រួចរាល់!")
-        bot.edit_message_text(f"✅ បានដាក់ប្រាក់ ${amount:.2f} ឱ្យ <code>{target_uid}</code>", uid, call.message.message_id, parse_mode="HTML")
+        bot.edit_message_text(
+            f"✅ <b>បានដាក់ប្រាក់ឱ្យគេរួចរាល់!</b>\n━━━━━━━━━━━━━━━━━━\n🆔 Member: <code>{target_uid}</code>\n💰 ចំនួន: <b>${amount:.2f}</b>\n💳 សមតុល្យថ្មី: <b>${new_b:.2f}</b>",
+            uid, call.message.message_id, parse_mode="HTML"
+        )
         if target_uid.isdigit():
             try:
-                bot.send_message(int(target_uid), f"✅ <b>ដាក់ទឹកប្រាក់បានជោគជ័យ +${amount:.2f}!</b>\n💳 សមតុល្យ: <b>${new_b:.2f}</b>", parse_mode="HTML")
+                bot.send_message(
+                    int(target_uid),
+                    f"✅ <b>ដាក់ទឹកប្រាក់បានជោគជ័យ +${amount:.2f}!</b>\n💳 សមតុល្យ: <b>${new_b:.2f}</b>",
+                    parse_mode="HTML"
+                )
             except Exception:
                 pass
     elif action == "reject":
@@ -474,7 +482,10 @@ def cb_manual_dep(call):
             dep["status"] = "rejected"
             _save(STORE_DEP_FILE, store_deps)
         bot.answer_callback_query(call.id, "❌ បានបដិសេធ!")
-        bot.edit_message_text(f"❌ បានបដិសេធសំណើរបស់ <code>{target_uid}</code>", uid, call.message.message_id, parse_mode="HTML")
+        bot.edit_message_text(
+            f"❌ <b>បានបដិសេធសំណើដាក់ប្រាក់!</b>\n━━━━━━━━━━━━━━━━━━\n🆔 Member: <code>{target_uid}</code>\n💰 ចំនួន: <b>${amount:.2f}</b>",
+            uid, call.message.message_id, parse_mode="HTML"
+        )
 
 @bot.callback_query_handler(func=lambda c: c.data.startswith("del_movie:"))
 def cb_del_movie(call):
@@ -491,7 +502,6 @@ def cb_del_movie(call):
         else:
             bot.answer_callback_query(call.id, "❌ រកមិនឃើញរឿងនេះទេ!")
 
-# ទទួលរូបភាព Cover & វីដេអូរឿងពី Admin ហើយរក្សាទុកក្នុង Storage Channel
 @bot.message_handler(content_types=["photo", "video", "document"])
 def handle_admin_media(message):
     uid = message.chat.id
@@ -501,13 +511,11 @@ def handle_admin_media(message):
     if not isinstance(state, dict):
         return
 
-    # ជំហានទទួលរូបភាពមុខ (Poster)
     if state.get("step") == "movie_poster":
         if message.content_type != "photo":
             bot.send_message(uid, "❌ សូមផ្ញើជា <b>រូបភាព (Photo)</b> សម្រាប់ដាក់មុខរឿង!", parse_mode="HTML")
             return
         file_id = message.photo[-1].file_id
-        # រក្សាទុកក្នុង Private Channel ដើម្បីការពារការបាត់បង់
         if STORAGE_CHANNEL_ID != -1000000000000:
             try:
                 fwd = bot.send_photo(STORAGE_CHANNEL_ID, file_id, caption=f"🖼 Poster: {state.get('title')}")
@@ -526,7 +534,6 @@ def handle_admin_media(message):
         )
         return
 
-    # ជំហានទទួលវីដេអូរឿង
     if state.get("step") == "movie_video":
         video_file_id = ""
         if message.content_type == "video":
@@ -569,7 +576,6 @@ def handle_text(message):
         bot.send_message(uid, "🏠 ត្រឡប់ទៅ Menu ដើម", reply_markup=admin_kb() if uid == ADMIN_ID else main_kb())
         return
 
-    # ---------------- ADMIN FLOW ----------------
     if uid == ADMIN_ID:
         if text == "➕ បន្ថែមរឿងថ្មី":
             waiting[uid] = {"step": "movie_title"}
@@ -675,7 +681,6 @@ def handle_text(message):
             )
             return
 
-    # ---------------- USER FLOW ----------------
     if step == "dep_custom":
         try:
             amount = float(text.replace("$", ""))
@@ -722,7 +727,6 @@ CORS(flask_app)
 def serve_index():
     return send_from_directory(".", "index.html")
 
-# ទាញរូបភាព Poster ពី Telegram ដោយមិនបាត់បង់
 @flask_app.route("/media/poster/<movie_id>")
 def serve_poster(movie_id):
     with DATA_LOCK:
@@ -737,7 +741,6 @@ def serve_poster(movie_id):
     except Exception as e:
         return str(e), 500
 
-# ទាញវីដេអូរឿង (អនុញ្ញាតឱ្យមើលបានលុះត្រាតែ User បានទិញរឿងនេះរួចហើយ!)
 @flask_app.route("/media/video/<movie_id>")
 def serve_video(movie_id):
     uid = str(flask_request.args.get("uid", "")).strip()
@@ -875,6 +878,18 @@ def api_create_khqr():
             "qr_str": qr_str,
         }
         _save(STORE_DEP_FILE, store_deps)
+
+    # ផ្ញើសារជូនដំណឹង និងប៊ូតុងអនុម័ត/បដិសេធ ទៅកាន់ Admin ភ្លាមៗ
+    try:
+        admin_txt = (
+            f"🌐 <b>សំណើដាក់ប្រាក់ពី Website (KHQR)!</b>\n"
+            f"━━━━━━━━━━━━━━━━━━\n"
+            f"🆔 Member ID: <code>{mid}</code>\n"
+            f"💰 ចំនួន: <b>${amount:.2f}</b>"
+        )
+        bot.send_message(ADMIN_ID, admin_txt, parse_mode="HTML", reply_markup=_admin_deposit_kb(dep_id))
+    except Exception as e:
+        logger.error(f"[api_create_khqr] Admin notification error: {e}")
 
     threading.Thread(
         target=_watch_deposit,
