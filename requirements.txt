@@ -1,0 +1,8 @@
+pyTelegramBotAPI
+flask
+flask-cors
+requests
+urllib3
+pillow
+qrcode
+bakong-khqr
