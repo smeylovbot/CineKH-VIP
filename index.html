@@ -22,10 +22,11 @@
       </div>
 
       <div class="flex items-center gap-2">
-        <input id="memberIdInput" type="text" placeholder="បញ្ចូល Telegram ID..."
+        <span class="text-xs text-slate-400 hidden sm:inline">លេខកូដសមាជិក:</span>
+        <input id="memberIdInput" type="text" placeholder="ដាក់លេខកូដផ្ទាល់ខ្លួន..."
           class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-amber-400 w-44" />
         <button onclick="loginUser()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold px-3 py-1.5 rounded-lg text-sm">
-          ចូលគណនី
+          រក្សាទុក
         </button>
       </div>
 
@@ -44,12 +45,10 @@
   <main class="max-w-6xl mx-auto px-4 py-8 flex-1 w-full">
     <div class="flex items-center justify-between mb-6">
       <h2 class="text-xl font-bold">🔥 រឿងថ្មីៗប្រចាំថ្ងៃ</h2>
-      <span class="text-xs text-slate-400">ទទួលបាន Member ID ដោយវាយ /start ក្នុង Telegram Bot</span>
+      <span class="text-xs text-slate-400">កំណត់លេខកូដសមាជិកផ្ទាល់ខ្លួនដើម្បីរក្សាទុកសមតុល្យ និងរឿងដែលបានទិញ</span>
     </div>
 
-    <div id="moviesGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-5">
-      <!-- Movies injected here -->
-    </div>
+    <div id="moviesGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-5"></div>
   </main>
 
   <!-- Video Player Modal -->
@@ -93,25 +92,39 @@
       <div id="depositStep2" class="hidden">
         <p class="text-sm text-amber-400 font-semibold mb-2">ស្កេន KHQR ខាងក្រោម (ពិនិត្យស្វ័យប្រវត្តិ)</p>
         <div id="qrcodeBox" class="bg-white p-3 rounded-xl inline-block mx-auto mb-3"></div>
+
+        <!-- ប៊ូតុងចុចចូល ABA នៅខាងក្រោម QR -->
+        <a id="abaPayBtn" href="https://link.payway.com.kh/ABAPAYt6598777t" target="_blank" rel="noopener noreferrer"
+          class="block w-full bg-[#005691] hover:bg-[#004473] text-white font-bold py-2.5 px-4 rounded-xl mb-3 transition">
+          🏦 បើកកម្មវិធី ABA Mobile ដើម្បីទូទាត់
+        </a>
+
         <p id="depStatusText" class="text-xs text-slate-300 animate-pulse">⏳ កំពុងរង់ចាំការទូទាត់...</p>
       </div>
     </div>
   </div>
 
   <script>
-    let currentUid = localStorage.getItem("cine_uid") || "";
-    let pollTimer = null;
-
-    if (currentUid) {
-      document.getElementById("memberIdInput").value = currentUid;
+    function getOrCreateGuestCode() {
+      let saved = localStorage.getItem("cine_member_code");
+      if (!saved) {
+        saved = "VIP" + Math.floor(100000 + Math.random() * 900000);
+        localStorage.setItem("cine_member_code", saved);
+      }
+      return saved;
     }
+
+    let currentUid = getOrCreateGuestCode();
+    let pollTimer = null;
+    document.getElementById("memberIdInput").value = currentUid;
 
     function loginUser() {
       const val = document.getElementById("memberIdInput").value.trim();
-      if (!val) return alert("សូមបញ្ចូល Telegram ID របស់អ្នកជាមុនសិន!");
+      if (!val) return alert("សូមបញ្ចូលលេខកូដសមាជិកជាមុនសិន!");
       currentUid = val;
-      localStorage.setItem("cine_uid", currentUid);
+      localStorage.setItem("cine_member_code", currentUid);
       loadMovies();
+      alert("✅ បានរក្សាទុកលេខកូដសមាជិករួចរាល់!");
     }
 
     async function loadMovies() {
@@ -156,10 +169,7 @@
     }
 
     async function buyMovie(movieId, price) {
-      if (!currentUid) {
-        alert("សូមបញ្ចូល Member ID (Telegram ID) នៅផ្នែកខាងលើជាមុនសិន!");
-        return;
-      }
+      if (!currentUid) return alert("សូមកំណត់លេខកូដសមាជិកជាមុនសិន!");
       if (!confirm(`តើអ្នកចង់ចំណាយ $${price.toFixed(2)} ដើម្បីដោះសោរមើលរឿងនេះមែនទេ?`)) return;
 
       const res = await fetch("/api/buy_movie", {
@@ -196,7 +206,7 @@
     }
 
     function openDepositModal() {
-      if (!currentUid) return alert("សូមបញ្ចូល Member ID ជាមុនសិន!");
+      if (!currentUid) return alert("សូមកំណត់លេខកូដសមាជិកជាមុនសិន!");
       document.getElementById("depositStep1").classList.remove("hidden");
       document.getElementById("depositStep2").classList.add("hidden");
       document.getElementById("depositModal").classList.remove("hidden");
